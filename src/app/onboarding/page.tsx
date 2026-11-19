@@ -3,6 +3,8 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { completeOnboardingAction, autoHealCreatorAction } from "./actions";
 import { SignOutButton } from "@/components/SignOutButton";
+import posthog from "posthog-js";
+import { createClient } from "@/utils/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   Sparkles, DollarSign, Target, Clock, Zap, ArrowRight, CheckCircle2, Check,
@@ -95,9 +97,15 @@ export default function OnboardingPage() {
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [analysisText, setAnalysisText] = useState("Initializing model matrices...");
 
-  // Auto-healing: Ensure row exists when user starts onboarding
+  // Auto-healing & PostHog user identification
   useEffect(() => {
     autoHealCreatorAction();
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user) {
+        posthog.identify(user.id, { email: user.email });
+      }
+    });
   }, []);
 
   const handleSelectOption = async (key: string, value: string) => {
@@ -114,6 +122,21 @@ export default function OnboardingPage() {
       setStep("analyzing");
       try {
         await completeOnboardingAction(newAnswers);
+        const supabase = createClient();
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          posthog.identify(user.id, {
+            email: user.email,
+            ...newAnswers,
+          });
+        }
+        posthog.capture('sign_up_completed', {
+          flow: 'onboarding_completed',
+          ...newAnswers,
+        });
+        posthog.capture('onboarding_completed', {
+          ...newAnswers,
+        });
       } catch (error) {
         console.error("Failed to complete onboarding:", error);
       }

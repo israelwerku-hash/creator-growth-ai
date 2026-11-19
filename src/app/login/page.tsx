@@ -9,6 +9,7 @@ import * as z from "zod";
 import { ArrowRight, Mail, Lock, AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { getLoginRedirectAction } from "@/app/actions/auth";
+import posthog from "posthog-js";
 
 const loginSchema = z.object({
   email: z.string().email("Please enter a valid email address").min(1, "Email is required"),
@@ -69,7 +70,7 @@ export default function LoginPage() {
 
           try {
             // Sign in with stored credentials
-            const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+            const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
 
             if (signInError) {
               console.warn("[Auth] Auto-sign-in failed, switching to sign-in view:", signInError.message);
@@ -79,6 +80,14 @@ export default function LoginPage() {
               pendingEmailRef.current = null;
               pendingPasswordRef.current = null;
               return;
+            }
+
+            if (signInData?.user) {
+              posthog.identify(signInData.user.id, { email });
+              posthog.capture('sign_up_completed', {
+                method: 'email_verified',
+                email,
+              });
             }
 
             // Clear pending state and redirect
@@ -187,6 +196,13 @@ export default function LoginPage() {
         // sign the user in immediately and redirect to onboarding.
         if (signUpData?.session) {
           console.log("[Auth] Session received immediately — redirecting to /onboarding");
+          if (signUpData.user) {
+            posthog.identify(signUpData.user.id, { email: data.email });
+          }
+          posthog.capture('sign_up_completed', {
+            method: 'email_password',
+            email: data.email,
+          });
           router.refresh();
           router.push("/onboarding");
           return;
@@ -228,10 +244,14 @@ export default function LoginPage() {
         // Establish the client-side Supabase session so the browser cookie persists
         // across tab closes and page refreshes. The server already validated credentials,
         // so this call will always succeed.
-        await supabase.auth.signInWithPassword({
+        const { data: signInData } = await supabase.auth.signInWithPassword({
           email: data.email,
           password: data.password,
         });
+
+        if (signInData?.user) {
+          posthog.identify(signInData.user.id, { email: data.email });
+        }
 
         router.push("/dashboard");
         router.refresh();

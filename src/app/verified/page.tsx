@@ -1,9 +1,24 @@
 "use client";
 
+import React, { useEffect } from "react";
 import Link from "next/link";
 import { CheckCircle2, Monitor, ArrowRight } from "lucide-react";
+import { createClient } from "@/utils/supabase/client";
+import posthog from "posthog-js";
 
 export default function VerifiedPage() {
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user) {
+        posthog.identify(user.id, { email: user.email });
+        posthog.capture('sign_up_completed', {
+          method: 'email_verified_page',
+          email: user.email,
+        });
+      }
+    });
+  }, []);
   return (
     <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-[#050505] text-white font-sans selection:bg-white/20 px-4 py-12">
       {/* Ambient glow */}
