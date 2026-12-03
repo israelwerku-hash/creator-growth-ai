@@ -29,18 +29,18 @@ export default function LoginPage() {
   const [isSignUp, setIsSignUp] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-  const [isCheckingSession, setIsCheckingSession] = useState(true);
+  const [isCheckingSession, setIsCheckingSession] = useState(false);
   const pendingEmailRef = useRef<string | null>(null);
   const pendingPasswordRef = useRef<string | null>(null);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // ── Persistent session: auto-redirect if already signed in ──
+  // ── Persistent session: non-blocking redirect if already signed in ──
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) {
+    router.prefetch("/dashboard");
+    router.prefetch("/onboarding");
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user) {
         router.replace("/dashboard");
-      } else {
-        setIsCheckingSession(false);
       }
     });
   }, [supabase, router]);

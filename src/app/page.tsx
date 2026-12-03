@@ -1,225 +1,198 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import posthog from "posthog-js";
 import {
   ArrowRight,
-  CheckCircle2,
-  Brain,
-  Users,
-  TrendingUp,
-  Shield,
-  Zap,
-  AlertTriangle,
-  Clock,
-  Eye,
-  ArrowUpRight,
-  ChevronRight,
-  RefreshCw,
-  UserCheck,
+  Bell,
+  Check,
+  ChevronDown,
+  ExternalLink,
   FileText,
-  BarChart3,
-  Lock,
-  Mail,
-  Loader2,
+  Layers,
   Menu,
+  Play,
+  RefreshCw,
+  Repeat,
+  ShieldCheck,
+  TrendingUp,
+  Users,
   X,
+  Zap,
 } from "lucide-react";
+import { AtaraxiaLogo } from "@/components/AtaraxiaLogo";
 import { Footer } from "@/components/Footer";
 
-/* ─────────────────────────── DESIGN TOKENS ─────────────────────────── */
-// Zoom-inspired light enterprise palette
-// Primary: #2563EB (cobalt blue)  
-// Ink: #0F172A (deep slate)       Muted ink: #475569
-// Surface: #FFFFFF / #F8FAFC      Border: #E2E8F0
-// Background accent: #F1F5F9
-
-/* ─────────────────────────── SECTION DATA ─────────────────────────── */
-
 const NAV_LINKS = [
-  { label: "Memory Vault", href: "#vault" },
-  { label: "Shift Handoffs", href: "#handoff" },
-  { label: "Signals", href: "#signals" },
-  { label: "Handoff SOP", href: "#handoff" },
+  { label: "How It Works", href: "#HowItWorks" },
+  { label: "Demo", href: "#Demo" },
+  { label: "Memory Vault", href: "#MemoryVault" },
+  { label: "FAQ", href: "#faq" },
 ] as const;
 
-const HERO_CARDS = [
-  {
-    icon: Brain,
-    title: "Memory Vault",
-    description: "Instant buyer history, traits, and spend context — always available.",
-  },
-  {
-    icon: Users,
-    title: "Shift Handoffs",
-    description: "Clean context transfer between chatter shifts with one click.",
-  },
-  {
-    icon: UserCheck,
-    title: "VIP Fan Profiles",
-    description: "Whale spend, open rates, and buying triggers at a glance.",
-  },
-  {
-    icon: FileText,
-    title: "Handoff SOP",
-    description: "Structured shift checklist and operating rules for every team.",
-  },
+const DEMO_TAKEAWAYS = [
   {
     icon: Zap,
-    title: "Ataraxia AI",
-    description: "Context-aware reply suggestions and retention prompts.",
+    title: "Faster DM Replies",
+    description: "Tone-matched openers and PPV follow-ups pulled directly from buyer history.",
+  },
+  {
+    icon: Layers,
+    title: "Shared Memory Vault",
+    description: "Spend history, buyer traits, and shift notes sync across every operator.",
+  },
+  {
+    icon: TrendingUp,
+    title: "Whale Segmentation",
+    description: "Surface top spenders and cooling VIPs before momentum drops.",
   },
 ] as const;
 
-const PAIN_POINTS = [
+const FAQ_ITEMS = [
   {
-    icon: AlertTriangle,
-    title: "Forgotten Buyer Cues",
-    description:
-      "New chatters start cold. Past purchase signals, preferences, and personal details vanish between shifts.",
-    stat: "68%",
-    statLabel: "of VIPs go cold after a bad handoff",
+    question: "How fast can a new chatter pick up an active VIP thread?",
+    answer:
+      "Less than 15 seconds. Memory Vault surfaces the fan's spend history, personal cues, tone guidelines, and shift openers the moment the chat thread opens.",
   },
   {
-    icon: Clock,
-    title: "Broken Shift Continuity",
-    description:
-      "Shift notes get lost in Telegram threads. Context from the previous chatter never reaches the next one.",
-    stat: "3.2x",
-    statLabel: "more churn from inconsistent handoffs",
+    question: "Do chatters have to write shift notes manually?",
+    answer:
+      "No manual note-taking is required. Ataraxia passively captures buyer cues, custom preferences, and shift milestones automatically, while allowing optional one-line handoff flags.",
   },
   {
-    icon: Eye,
-    title: "Missed Whale Signals",
-    description:
-      "High-spend buyers send buying signals that go unnoticed. By the time anyone notices, momentum is gone.",
-    stat: "$4,200",
-    statLabel: "avg. revenue lost per missed whale signal",
+    question: "How does Whale Segmentation catch cooling buyers early?",
+    answer:
+      "Ataraxia scores every fan by lifetime spend, PPV open rate, and reply recency. Cooling VIPs are flagged at the top of the incoming shift brief before they churn.",
+  },
+  {
+    question: "Can we test Memory Vault with one creator team before scaling?",
+    answer:
+      "Yes. Click Get Vault Access to start free with starter credits, or grab our Chatter Shift Handoff SOP to standardize your shift transitions right away.",
   },
 ] as const;
-
-const TESTIMONIALS = [
-  {
-    quote:
-      "We lost $12K in a single month from botched handoffs. Ataraxia made that impossible. Every chatter now picks up exactly where the last one left off.",
-    name: "J. Rivera",
-    role: "Agency Owner · 8 creators",
-  },
-  {
-    quote:
-      "The Memory Vault changed everything. Our VIP renewal rate jumped 23% in the first 60 days because chatters finally had real context.",
-    name: "M. Chen",
-    role: "Operations Lead · Top 0.5% agency",
-  },
-  {
-    quote:
-      "Clean, fast, no fluff. It's the first tool I've used that actually feels built for how agencies operate — not how developers think we should.",
-    name: "S. Okonkwo",
-    role: "Managing Partner · 14 chatters",
-  },
-] as const;
-
-/* ─────────────────────────── COMPONENT ─────────────────────────── */
 
 export default function LandingPage() {
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [leadEmail, setLeadEmail] = useState("");
-  const [leadStatus, setLeadStatus] = useState<
-    "idle" | "loading" | "success" | "error"
-  >("idle");
-  const leadInputRef = useRef<HTMLInputElement>(null);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [videoError, setVideoError] = useState(false);
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const [hasTrackedPlay, setHasTrackedPlay] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
-  const handleLeadSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!leadEmail.trim()) return;
+  useEffect(() => {
+    router.prefetch("/login");
+    router.prefetch("/sop");
+  }, [router]);
 
-    setLeadStatus("loading");
+  const trackCtaClick = (label: string, destination: string) => {
     try {
-      const res = await fetch("/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: "Lead Magnet Signup",
-          email: leadEmail,
-          message: "Requested: Chatter Shift Handoff SOP + Memory Vault Access",
-        }),
+      posthog.capture("landing_cta_clicked", {
+        label,
+        destination,
+        source: "landing_page",
       });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setLeadStatus("success");
-        setLeadEmail("");
-        // Track lead magnet conversion
-        if (typeof window !== "undefined" && (window as any).posthog) {
-          (window as any).posthog.capture("lead_magnet_submitted", {
-            source: "landing_page",
-            asset: "handoff_sop_vault_access",
-          });
-        }
-      } else {
-        setLeadStatus("error");
-      }
     } catch {
-      setLeadStatus("error");
+      // Non-blocking: never delay navigation
+    }
+  };
+
+  const handleVideoPlay = () => {
+    setIsVideoPlaying(true);
+    if (!hasTrackedPlay) {
+      setHasTrackedPlay(true);
+      posthog.capture("demo_video_played", {
+        source: "landing_page",
+        video_path: "/ataraxia-demo.mp4",
+      });
+    }
+  };
+
+  const handleOverlayPlay = () => {
+    if (videoRef.current) {
+      videoRef.current.muted = false;
+      videoRef.current.play().catch(() => {
+        // Fallback: user can use native controls if browser rejects programmatic play
+      });
+    }
+  };
+
+  const handleRetryVideo = () => {
+    setVideoError(false);
+    setIsVideoPlaying(false);
+    if (videoRef.current) {
+      videoRef.current.load();
     }
   };
 
   return (
     <div
       suppressHydrationWarning
-      className="min-h-screen !bg-white !text-slate-900 selection:bg-blue-100 antialiased"
-      style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", backgroundColor: '#ffffff', color: '#0f172a' }}
+      className="min-h-screen !bg-white !text-[#00031F] selection:bg-blue-100 antialiased"
+      style={{
+        fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+        backgroundColor: "#FFFFFF",
+        color: "#00031F",
+      }}
     >
-      {/* ════════════════════ STICKY DARK HEADER ════════════════════ */}
-      <nav
-        className="fixed top-0 inset-x-0 z-50"
-        role="navigation"
-        aria-label="Main navigation"
-        style={{ backgroundColor: '#090D2E' }}
+      {/* ════════════════════ STICKY DARK HEADER (ZOOM HERO BAR) ════════════════════ */}
+      <header
+        className="sticky top-0 z-50 w-full bg-[#00031D]/95 backdrop-blur-md border-b border-white/10"
+        role="banner"
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-[72px]">
-          {/* Logo */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5 shrink-0" aria-label="Ataraxia home">
-            <div className="w-8 h-8 rounded-lg bg-white/10 text-white flex items-center justify-center font-bold text-lg">
-              Ω
-            </div>
-            <span className="text-lg font-bold tracking-tight text-white">
+            <AtaraxiaLogo size={32} />
+            <span className="text-xl font-bold tracking-tight text-white whitespace-nowrap">
               Ataraxia
             </span>
           </Link>
 
-          {/* Desktop nav links */}
-          <div className="hidden md:flex items-center gap-7">
+          <nav className="hidden lg:flex items-center gap-7" aria-label="Main navigation">
             {NAV_LINKS.map((link) => (
               <a
-                key={link.label}
+                key={link.href}
                 href={link.href}
-                className="text-sm font-medium text-white/70 hover:text-white transition-colors"
+                className="text-[15px] font-medium text-slate-200 hover:text-white transition-colors whitespace-nowrap"
               >
                 {link.label}
               </a>
             ))}
-          </div>
+          </nav>
 
-          {/* Desktop CTAs */}
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden lg:flex items-center gap-3 shrink-0">
             <Link
               href="/login"
-              className="text-sm font-medium text-white/70 hover:text-white transition-colors px-3 py-2"
+              prefetch
+              onClick={() => trackCtaClick("Header Sign In", "/login")}
+              className="px-4 py-2 text-sm font-semibold text-white/90 hover:text-white active:scale-[0.98] transition-all whitespace-nowrap"
             >
               Sign In
             </Link>
             <Link
-              href="/login"
-              className="bg-[#0B5CFF] hover:bg-[#094CD6] active:bg-[#0840B8] text-white text-sm font-semibold px-5 py-2.5 rounded-full transition-colors"
+              href="/sop"
+              prefetch
+              onClick={() => trackCtaClick("Header Handoff SOP", "/sop")}
+              className="inline-flex items-center justify-center h-[42px] px-4 rounded-full bg-white text-[#00031F] hover:bg-slate-100 active:scale-[0.98] text-sm font-semibold transition-all whitespace-nowrap"
             >
-              Get Free Access
+              Handoff SOP
+            </Link>
+            <Link
+              href="/login"
+              prefetch
+              onClick={() => trackCtaClick("Header Get Vault Access", "/login")}
+              className="inline-flex items-center justify-center h-[42px] px-5 rounded-full bg-[#0B5CFF] hover:bg-[#094CD6] active:scale-[0.98] text-white text-sm font-semibold transition-all whitespace-nowrap"
+            >
+              Get Vault Access
             </Link>
           </div>
 
-          {/* Mobile menu toggle */}
           <button
-            className="md:hidden p-2 -mr-2 text-white/70 hover:text-white"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            type="button"
+            className="lg:hidden p-2 -mr-2 text-white/80 hover:text-white min-h-[44px] min-w-[44px] flex items-center justify-center"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileMenuOpen}
           >
@@ -227,615 +200,776 @@ export default function LandingPage() {
           </button>
         </div>
 
-        {/* Mobile menu */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-white/10 px-4 py-4 space-y-1" style={{ backgroundColor: '#090D2E' }}>
+          <div className="lg:hidden bg-[#00031D] border-t border-white/10 px-4 py-4 space-y-1">
             {NAV_LINKS.map((link) => (
               <a
-                key={link.label}
+                key={link.href}
                 href={link.href}
-                className="block px-3 py-2.5 text-sm font-medium text-white/80 hover:text-white hover:bg-white/5 rounded-lg"
                 onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2.5 text-base font-medium text-slate-200 hover:text-white hover:bg-white/5 rounded-lg"
               >
                 {link.label}
               </a>
             ))}
-            <div className="pt-3 border-t border-white/10 space-y-2">
+            <div className="pt-3 mt-2 border-t border-white/10 flex flex-col gap-2">
               <Link
                 href="/login"
-                className="block text-center text-sm font-medium text-white/80 px-3 py-2.5 hover:bg-white/5 rounded-lg"
+                prefetch
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  trackCtaClick("Mobile Sign In", "/login");
+                }}
+                className="block text-center py-2.5 text-sm font-semibold text-white hover:bg-white/5 active:scale-[0.98] rounded-lg transition-all"
               >
                 Sign In
               </Link>
               <Link
-                href="/login"
-                className="block text-center bg-[#0B5CFF] text-white text-sm font-semibold px-5 py-2.5 rounded-full"
+                href="/sop"
+                prefetch
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  trackCtaClick("Mobile Handoff SOP", "/sop");
+                }}
+                className="block text-center py-2.5 rounded-full bg-white text-[#00031F] active:scale-[0.98] text-sm font-semibold transition-all"
               >
-                Get Free Access
+                Chatter Shift Handoff SOP
+              </Link>
+              <Link
+                href="/login"
+                prefetch
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  trackCtaClick("Mobile Get Vault Access", "/login");
+                }}
+                className="block text-center py-2.5 rounded-full bg-[#0B5CFF] text-white active:scale-[0.98] text-sm font-semibold transition-all"
+              >
+                Get Vault Access
               </Link>
             </div>
           </div>
         )}
-      </nav>
-
-      {/* ════════════════════ ANNOUNCEMENT BANNER ════════════════════ */}
-      <div className="fixed top-[72px] inset-x-0 z-40 hidden md:block" style={{ backgroundColor: 'rgba(14, 27, 77, 0.6)', backdropFilter: 'blur(12px)' }}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-center h-[46px] gap-3">
-          <span className="text-sm text-white/80">
-            Get the Chatter Shift Handoff SOP + free Memory Vault access
-          </span>
-          <a
-            href="#vault"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-white px-4 py-1.5 rounded-full transition-colors"
-            style={{ background: 'linear-gradient(90deg, #0B5CFF 0%, #6366F1 100%)' }}
-          >
-            Explore Vault
-            <ArrowRight className="w-3 h-3" />
-          </a>
-        </div>
-      </div>
+      </header>
 
       <main>
-        {/* ════════════════════ HERO SECTION — ZOOM STYLE ════════════════════ */}
+        {/* ════════════════════ RICH BLUE HERO + 5-CARD STRIP (ZOOM REFERENCE) ════════════════════ */}
         <section
-          className="relative overflow-hidden"
+          className="w-full pt-8 pb-16 sm:pb-20 px-4 sm:px-6 lg:px-8"
           style={{
-            background: 'linear-gradient(180deg, #090D2E 0%, #0E1E55 30%, #1E3A8A 60%, #4F6ADB 80%, #8097F2 95%, #B8C5F8 100%)',
-            paddingTop: 'calc(72px + 46px)',
+            backgroundColor: "#00031D",
+            backgroundImage:
+              "radial-gradient(220% 130% at 50% 100%, #FFFFFF 0%, #FFFFFF 4%, #C5D2FF 12%, #4C7AF5 26%, #163BA6 48%, #00031D 76%, #00031D 100%)",
           }}
         >
-          {/* Content */}
-          <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center pt-16 sm:pt-24 pb-32 sm:pb-44">
-            {/* Headline — serif display */}
-            <h1
-              className="text-4xl sm:text-5xl md:text-6xl lg:text-[4rem] leading-[1.12] tracking-tight text-white mb-6"
-              style={{ fontFamily: "'Playfair Display', 'Instrument Serif', Georgia, serif", fontWeight: 700 }}
-            >
-              Stop losing revenue to<br className="hidden sm:block" />
-              forgotten fan context
-            </h1>
-
-            {/* Subheadline */}
-            <p className="text-base sm:text-lg md:text-xl text-white/70 leading-relaxed mb-10 max-w-2xl mx-auto">
-              Ataraxia replaces human memory with an automated Memory Vault — so every chatter shift starts with full buyer context, not a blank slate.
-            </p>
-
-            {/* Dual CTA buttons — Zoom style */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+          <div className="max-w-7xl mx-auto flex flex-col items-center gap-10 sm:gap-12">
+            {/* Slim frosted announcement bar */}
+            <div className="w-full max-w-5xl rounded-xl bg-white/10 border border-white/15 backdrop-blur-md px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-center">
+              <span className="text-sm sm:text-[15px] font-medium text-white">
+                Shift Continuity Playbook: Download the Chatter Shift Handoff SOP + unlock free Memory Vault access.
+              </span>
               <Link
-                href="/login"
-                className="inline-flex items-center gap-2 text-white font-semibold px-7 py-3.5 rounded-xl text-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
-                style={{ backgroundColor: '#00031F' }}
+                href="/sop"
+                prefetch
+                onClick={() => trackCtaClick("Announcement Get Handoff SOP", "/sop")}
+                className="inline-flex items-center justify-center h-8 px-3.5 rounded-full bg-[#0B5CFF] hover:bg-[#094CD6] active:scale-[0.98] text-white text-xs sm:text-sm font-semibold transition-all whitespace-nowrap"
               >
-                Get Free Vault Access
-                <ArrowRight className="w-4 h-4" />
+                Get Handoff SOP
               </Link>
-              <a
-                href="#handoff"
-                className="inline-flex items-center gap-2 bg-white text-[#00031F] font-semibold px-7 py-3.5 rounded-xl text-base transition-colors hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
+            </div>
+
+            {/* Centered editorial display hero copy */}
+            <div className="max-w-3xl text-center flex flex-col items-center gap-6 pt-2">
+              <h1
+                className="text-4xl sm:text-5xl lg:text-[58px] font-medium leading-[1.12] tracking-[-0.02em] text-white"
+                style={{ fontFamily: "'Newsreader', Georgia, serif" }}
               >
-                See Handoff SOP
-              </a>
-            </div>
-          </div>
-
-          {/* ═══ 5-Column Feature Strip ═══ */}
-          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mb-24">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-              {HERO_CARDS.map((card) => {
-                const Icon = card.icon;
-                return (
-                  <div
-                    key={card.title}
-                    className="rounded-2xl bg-white shadow-xl shadow-slate-900/10 overflow-hidden p-5 flex flex-col min-h-[200px]"
-                  >
-                    {/* Icon + Title row */}
-                    <div className="flex items-center gap-2 mb-3">
-                      <Icon className="w-5 h-5 text-[#0B5CFF] shrink-0" />
-                      <h3 className="text-sm font-bold text-slate-900 leading-tight">
-                        {card.title}
-                      </h3>
-                    </div>
-                    {/* Description */}
-                    <p className="text-xs text-slate-500 leading-relaxed flex-1">
-                      {card.description}
-                    </p>
-                    {/* Mini visual element — subtle */}
-                    <div className="mt-4 rounded-lg bg-slate-50 border border-slate-100 h-16" aria-hidden="true">
-                      <div className="h-full w-full flex items-center justify-center">
-                        <Icon className="w-8 h-8 text-slate-200" />
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* Spacer to offset the overlapping cards */}
-        <div className="h-28 bg-white" aria-hidden="true" />
-
-        {/* ════════════════════ PROBLEM / LOSS AVERSION STRIP ════════════════════ */}
-        <section className="w-full bg-slate-50 border-y border-slate-200/60 py-20 sm:py-24">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-14">
-              <p className="text-xs uppercase tracking-[0.2em] text-slate-400 font-semibold mb-3">
-                The cost of human memory
+                Never lose a VIP buyer
+                <br className="hidden sm:inline" /> when chatter shifts change
+              </h1>
+              <p className="text-base sm:text-lg lg:text-[19px] leading-relaxed text-slate-200 max-w-2xl">
+                Stop relying on human memory across shifts. Ataraxia syncs every buyer cue into a shared Memory Vault so every incoming chatter starts with full context.
               </p>
-              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 max-w-2xl mx-auto">
-                What happens when chatters rely on memory
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {PAIN_POINTS.map((point) => {
-                const Icon = point.icon;
-                return (
-                  <div
-                    key={point.title}
-                    className="rounded-2xl border border-slate-200 bg-white p-7 hover:border-slate-300 transition-colors"
-                  >
-                    <div className="w-11 h-11 rounded-xl bg-red-50 border border-red-100 flex items-center justify-center mb-5">
-                      <Icon className="w-5 h-5 text-red-500" />
-                    </div>
-                    <h3 className="text-lg font-bold text-slate-900 mb-2">
-                      {point.title}
-                    </h3>
-                    <p className="text-sm text-slate-500 leading-relaxed mb-5">
-                      {point.description}
-                    </p>
-                    <div className="pt-4 border-t border-slate-100">
-                      <p className="text-2xl font-extrabold text-slate-900">
-                        {point.stat}
-                      </p>
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        {point.statLabel}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* ════════════════════ FEATURE 1: MEMORY VAULT ════════════════════ */}
-        <section id="vault" className="w-full py-20 sm:py-28 bg-white scroll-mt-32">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 items-center">
-              {/* Text */}
-              <div>
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-50 border border-blue-100 mb-5">
-                  <Brain className="w-3.5 h-3.5 text-blue-600" />
-                  <span className="text-xs font-semibold text-blue-700">
-                    Memory Vault
-                  </span>
-                </div>
-                <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 mb-5">
-                  Every buyer detail, remembered automatically
-                </h2>
-                <p className="text-base sm:text-lg text-slate-500 leading-relaxed mb-8 max-w-lg">
-                  Spending habits, content preferences, personal traits, and conversation history — stored and surfaced instantly. New chatters get full context in seconds, not hours.
-                </p>
-                <ul className="space-y-3">
-                  {[
-                    "Full VIP spend history and preferences at a glance",
-                    "AI-tagged personality traits and buying triggers",
-                    "Auto-generated conversation openers from past context",
-                    "Zero manual data entry — captures everything passively",
-                  ].map((item) => (
-                    <li key={item} className="flex items-start gap-3">
-                      <CheckCircle2 className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
-                      <span className="text-sm text-slate-600">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Visual — Bento card grid */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="col-span-2 rounded-2xl bg-slate-900 p-5 text-white">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-indigo-500 flex items-center justify-center text-white text-sm font-bold">
-                      MR
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold">Mike R.</p>
-                      <p className="text-[11px] text-slate-400">
-                        VIP · $4,200 lifetime value
-                      </p>
-                    </div>
-                    <div className="ml-auto px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/25">
-                      <span className="text-[10px] font-bold text-amber-400">
-                        WHALE
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {["Sports fan", "High tipper", "Night owl", "Prefers voice notes"].map(
-                      (t) => (
-                        <span
-                          key={t}
-                          className="px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/[0.08] text-[10px] text-slate-400 font-medium"
-                        >
-                          {t}
-                        </span>
-                      )
-                    )}
-                  </div>
-                </div>
-                <div className="rounded-2xl bg-blue-50 border border-blue-100 p-5">
-                  <BarChart3 className="w-5 h-5 text-blue-600 mb-3" />
-                  <p className="text-2xl font-extrabold text-slate-900">94%</p>
-                  <p className="text-xs text-slate-500 mt-0.5">Context retention</p>
-                </div>
-                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-5">
-                  <RefreshCw className="w-5 h-5 text-slate-600 mb-3" />
-                  <p className="text-2xl font-extrabold text-slate-900">12s</p>
-                  <p className="text-xs text-slate-500 mt-0.5">Avg. handoff time</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ════════════════════ FEATURE 2: SHIFT HANDOFFS ════════════════════ */}
-        <section id="handoff" className="w-full py-20 sm:py-28 bg-slate-50 border-y border-slate-200/60 scroll-mt-32">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 items-center">
-              {/* Visual — SOP timeline */}
-              <div className="order-2 lg:order-1">
-                <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-6 space-y-0">
-                  <div className="flex items-center gap-2 mb-6">
-                    <FileText className="w-4 h-4 text-blue-600" />
-                    <span className="text-xs font-semibold text-slate-900 tracking-wide uppercase">
-                      Chatter Shift Handoff SOP
-                    </span>
-                  </div>
-                  {[
-                    {
-                      step: "01",
-                      title: "Review Active Conversations",
-                      desc: "Pull up Memory Vault context for all active VIPs",
-                      status: "done",
-                    },
-                    {
-                      step: "02",
-                      title: "Flag Priority Buyers",
-                      desc: "Mark whales and at-risk fans for the incoming chatter",
-                      status: "done",
-                    },
-                    {
-                      step: "03",
-                      title: "Transfer Shift Notes",
-                      desc: "One-click structured handoff with full context sync",
-                      status: "active",
-                    },
-                    {
-                      step: "04",
-                      title: "Confirm Continuity",
-                      desc: "New chatter verifies context before engaging",
-                      status: "pending",
-                    },
-                  ].map((item, i) => (
-                    <div key={item.step} className="flex gap-4 relative">
-                      {/* Timeline line */}
-                      {i < 3 && (
-                        <div
-                          className="absolute left-[15px] top-[32px] w-px h-[calc(100%-16px)] bg-slate-200"
-                          aria-hidden="true"
-                        />
-                      )}
-                      {/* Step circle */}
-                      <div
-                        className={`relative z-10 w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${
-                          item.status === "done"
-                            ? "bg-blue-600 text-white"
-                            : item.status === "active"
-                            ? "bg-blue-100 text-blue-600 ring-2 ring-blue-600"
-                            : "bg-slate-100 text-slate-400"
-                        }`}
-                      >
-                        {item.status === "done" ? (
-                          <CheckCircle2 className="w-4 h-4" />
-                        ) : (
-                          item.step
-                        )}
-                      </div>
-                      {/* Content */}
-                      <div className="pb-7">
-                        <p
-                          className={`text-sm font-semibold ${
-                            item.status === "pending"
-                              ? "text-slate-400"
-                              : "text-slate-900"
-                          }`}
-                        >
-                          {item.title}
-                        </p>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          {item.desc}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Text */}
-              <div className="order-1 lg:order-2">
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-50 border border-blue-100 mb-5">
-                  <Users className="w-3.5 h-3.5 text-blue-600" />
-                  <span className="text-xs font-semibold text-blue-700">
-                    Shift Handoffs & SOPs
-                  </span>
-                </div>
-                <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 mb-5">
-                  Seamless continuity across every chatter shift
-                </h2>
-                <p className="text-base sm:text-lg text-slate-500 leading-relaxed mb-8 max-w-lg">
-                  Structured handoff protocols replace chaotic Telegram threads. Every incoming chatter starts with the full picture — no guesswork, no cold starts.
-                </p>
-                <ul className="space-y-3">
-                  {[
-                    "One-click shift handoff with structured context transfer",
-                    "Built-in SOP templates for consistent operations",
-                    "Priority buyer flags automatically carry across shifts",
-                    "Full audit trail of every handoff for accountability",
-                  ].map((item) => (
-                    <li key={item} className="flex items-start gap-3">
-                      <CheckCircle2 className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
-                      <span className="text-sm text-slate-600">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ════════════════════ FEATURE 3: REVENUE SIGNALS ════════════════════ */}
-        <section id="signals" className="w-full py-20 sm:py-28 bg-white scroll-mt-32">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 items-center">
-              {/* Text */}
-              <div>
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-50 border border-blue-100 mb-5">
-                  <TrendingUp className="w-3.5 h-3.5 text-blue-600" />
-                  <span className="text-xs font-semibold text-blue-700">
-                    Revenue & Retention Signals
-                  </span>
-                </div>
-                <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 mb-5">
-                  Spot cooling buyers before momentum drops
-                </h2>
-                <p className="text-base sm:text-lg text-slate-500 leading-relaxed mb-8 max-w-lg">
-                  Real-time alerts surface at-risk whales, buying signals, and engagement drops — so you can act while the window is still open.
-                </p>
-                <ul className="space-y-3">
-                  {[
-                    "Whale identification with spend-based segmentation",
-                    "Churn risk scoring across your entire fan base",
-                    "Buying signal detection from conversation patterns",
-                    "Actionable alerts — not just dashboards",
-                  ].map((item) => (
-                    <li key={item} className="flex items-start gap-3">
-                      <CheckCircle2 className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
-                      <span className="text-sm text-slate-600">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Visual — Signal cards */}
-              <div className="space-y-3">
-                {/* Segment breakdown */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="text-xs font-semibold text-slate-900 uppercase tracking-wider">
-                      Fan Segments
-                    </span>
-                    <span className="text-xs text-slate-400 font-mono">
-                      214 fans
-                    </span>
-                  </div>
-                  {[
-                    { label: "Whales", pct: 12, count: 26, color: "bg-blue-600" },
-                    { label: "Regulars", pct: 45, count: 96, color: "bg-blue-300" },
-                    { label: "At Risk", pct: 18, count: 39, color: "bg-amber-400" },
-                    { label: "New", pct: 25, count: 53, color: "bg-slate-300" },
-                  ].map((seg) => (
-                    <div key={seg.label} className="mb-3 last:mb-0">
-                      <div className="flex justify-between items-center text-xs mb-1">
-                        <span className="text-slate-600 font-medium">
-                          {seg.label}
-                        </span>
-                        <span className="text-slate-900 font-semibold font-mono">
-                          {seg.count}{" "}
-                          <span className="text-slate-400">· {seg.pct}%</span>
-                        </span>
-                      </div>
-                      <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${seg.color}`}
-                          style={{ width: `${seg.pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Alert card */}
-                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 flex items-start gap-3">
-                  <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">
-                      3 whales flagged with retention alerts
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Engagement dropped 40%+ in the last 7 days. Action recommended.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ════════════════════ TESTIMONIALS ════════════════════ */}
-        <section className="w-full py-20 sm:py-24 bg-slate-50 border-y border-slate-200/60">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-14">
-              <p className="text-xs uppercase tracking-[0.2em] text-slate-400 font-semibold mb-3">
-                Trusted by operators
-              </p>
-              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">
-                What agency teams are saying
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {TESTIMONIALS.map((t) => (
-                <div
-                  key={t.name}
-                  className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm"
+              <div className="flex flex-wrap items-center justify-center gap-3.5 pt-1">
+                <Link
+                  href="/login"
+                  prefetch
+                  onClick={() => trackCtaClick("Hero Get Vault Access", "/login")}
+                  className="inline-flex items-center justify-center gap-2 min-h-[48px] px-7 rounded-xl bg-[#00053D] hover:bg-[#081259] active:scale-[0.98] border border-white/20 text-white text-base font-semibold transition-all whitespace-nowrap"
                 >
-                  {/* Stars */}
-                  <div className="flex gap-0.5 mb-4" aria-label="5 stars">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <svg
-                        key={i}
-                        className="w-4 h-4 text-amber-400 fill-current"
-                        viewBox="0 0 20 20"
-                        aria-hidden="true"
+                  Get Vault Access
+                </Link>
+                <a
+                  href="#Demo"
+                  className="inline-flex items-center justify-center gap-2 min-h-[48px] px-7 rounded-xl bg-white hover:bg-slate-100 active:scale-[0.98] text-[#00031F] text-base font-semibold transition-all whitespace-nowrap"
+                >
+                  <Play className="w-4 h-4 text-[#0B5CFF] fill-[#0B5CFF]" aria-hidden="true" />
+                  Watch Demo
+                </a>
+              </div>
+            </div>
+
+            {/* Horizontal 5-Card Feature/Preview Strip (2 human photos here) */}
+            <div className="w-full max-w-[1320px] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 pt-2">
+              {/* Card 1: Memory Vault (Clean UI Card) */}
+              <div className="h-[340px] rounded-[22px] bg-[#0B5CFF] border border-white/20 shadow-xl shadow-[#00031F]/15 p-3.5 flex flex-col overflow-hidden">
+                <div className="flex items-center gap-2 px-1 pb-3 text-white">
+                  <Layers className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="text-base font-bold">Memory Vault</span>
+                </div>
+                <div className="flex-1 rounded-2xl bg-white p-4 flex flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-bold text-[#00031F]">Jake K. · VIP</span>
+                    <span className="text-xs font-bold text-[#0B5CFF]">$2,847</span>
+                  </div>
+                  <div className="rounded-xl bg-[#F3F8FF] p-2.5 space-y-1">
+                    <p className="text-[11px] font-bold tracking-wide text-[#0B5CFF]">SAVED PREFERENCES</p>
+                    <p className="text-[13px] leading-snug text-slate-700">
+                      Casual morning check-ins; custom gym video bundle
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5 space-y-1">
+                    <p className="text-[11px] font-bold tracking-wide text-slate-600">LAST SHIFT NOTE</p>
+                    <p className="text-[13px] leading-snug text-slate-700">
+                      Asked about weekend bundle pricing
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Card 2: Shift Handoff (Clean Dark UI Card) */}
+              <div className="h-[340px] rounded-[22px] bg-[#0A194E] border border-white/15 shadow-xl shadow-[#00031F]/15 p-4 flex flex-col gap-4 overflow-hidden">
+                <div className="flex items-center gap-2 text-white">
+                  <Repeat className="w-4 h-4 text-blue-300 shrink-0" aria-hidden="true" />
+                  <span className="text-base font-bold">Shift Handoff</span>
+                </div>
+                <div className="rounded-full bg-white px-3.5 py-2.5 flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#00031F]">12s incoming audit</span>
+                  <span className="text-[11px] font-bold text-[#0B5CFF]">READY</span>
+                </div>
+                <div className="flex-1 rounded-2xl bg-white/10 border border-white/15 p-3.5 flex flex-col gap-3 text-white text-[13px]">
+                  <div className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-blue-300 shrink-0" aria-hidden="true" />
+                    <span>14 VIP threads synced</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-blue-300 shrink-0" aria-hidden="true" />
+                    <span>3 whale cues flagged</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-blue-300 shrink-0" aria-hidden="true" />
+                    <span>Tone guidelines loaded</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Card 3: Whale Alerts (Clean Blue/White UI Card) */}
+              <div
+                className="h-[340px] rounded-[22px] border border-white/20 shadow-xl shadow-[#00031F]/15 p-4 flex flex-col gap-3.5 overflow-hidden"
+                style={{ background: "linear-gradient(180deg, #1E40AF 0%, #60A5FA 100%)" }}
+              >
+                <div className="flex items-center gap-2 text-white">
+                  <Bell className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="text-base font-bold">Whale Alerts</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="rounded-xl bg-white p-3">
+                    <p className="text-xl font-bold text-[#00031F]">26</p>
+                    <p className="text-xs text-slate-600">Top Whales</p>
+                  </div>
+                  <div className="rounded-xl bg-white p-3">
+                    <p className="text-xl font-bold text-[#0B5CFF]">94%</p>
+                    <p className="text-xs text-slate-600">Open Rate</p>
+                  </div>
+                </div>
+                <div className="flex-1 rounded-2xl bg-white p-3.5 flex flex-col gap-1.5">
+                  <span className="text-[11px] font-bold tracking-wider text-[#0B5CFF]">PRIORITY ALERT</span>
+                  <p className="text-sm font-semibold text-[#00031F] leading-snug">
+                    3 VIP buyers quiet for 48h
+                  </p>
+                  <p className="text-[13px] text-slate-600 leading-snug">
+                    Queued for morning shift opener
+                  </p>
+                </div>
+              </div>
+
+              {/* Card 4: Chatter Sync (Photo 1 of 5) */}
+              <div className="relative h-[340px] rounded-[22px] overflow-hidden bg-[#00031D] shadow-xl shadow-[#00031F]/15">
+                <img
+                  src="https://images.unsplash.com/photo-1616587226960-4a03badbe8bf?ixid=M3wxMTM3NDg1fDB8MXxzZWFyY2h8NHx8dGVhbSUyMG1lZXRpbmclMjB2aWRlbyUyMGNhbGx8ZW58MXwwfHx8MTc5NjI4NjcxNnww&ixlib=rb-4.1.0&w=1600&q=80&auto=format&fit=crop&purist=Be5aVKFv9ho"
+                  alt="Chatter team operator working at MacBook"
+                  className="w-full h-full object-cover object-top"
+                />
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background:
+                      "linear-gradient(180deg, rgba(0,3,31,0.72) 0%, rgba(0,3,31,0.08) 38%, rgba(0,3,31,0.12) 60%, rgba(0,3,31,0.9) 100%)",
+                  }}
+                />
+                <div className="absolute top-4 left-4 right-4 flex items-center gap-2 text-white">
+                  <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="text-base font-bold">Chatter Sync</span>
+                </div>
+                <div className="absolute bottom-4 left-4 right-4">
+                  <p className="text-[11px] font-bold tracking-wider text-blue-300 uppercase">
+                    MORNING SHIFT · 06:00
+                  </p>
+                  <p className="text-sm font-semibold text-white">Alex M. · Context Loaded</p>
+                </div>
+              </div>
+
+              {/* Card 5: Handoff SOP (Photo 2 of 5) */}
+              <div className="relative h-[340px] rounded-[22px] overflow-hidden bg-[#00031D] shadow-xl shadow-[#00031F]/15 sm:col-span-2 lg:col-span-1">
+                <img
+                  src="https://images.unsplash.com/photo-1542330952-bffc55e812b2?ixid=M3wxMTM3NDg1fDB8MXxzZWFyY2h8MXx8d29tYW4lMjB3b3JraW5nJTIwbGFwdG9wJTIwc21pbGluZ3xlbnwxfDB8fHwxNzk2Mjg4MjkxfDA&ixlib=rb-4.1.0&w=1600&q=80&auto=format&fit=crop&purist=ITTqjS3UpoY"
+                  alt="Day shift operations lead with laptop"
+                  className="w-full h-full object-cover object-top"
+                />
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background:
+                      "linear-gradient(180deg, rgba(0,3,31,0.72) 0%, rgba(0,3,31,0.08) 38%, rgba(0,3,31,0.12) 60%, rgba(0,3,31,0.9) 100%)",
+                  }}
+                />
+                <div className="absolute top-4 left-4 right-4 flex items-center gap-2 text-white">
+                  <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="text-base font-bold">Handoff SOP</span>
+                </div>
+                <div className="absolute bottom-4 left-4 right-4">
+                  <p className="text-[11px] font-bold tracking-wider text-blue-300 uppercase">
+                    DAY SHIFT LEAD
+                  </p>
+                  <p className="text-sm font-semibold text-white">Elena R. · SOP Verified</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ════════════════════ #Demo: REAL 16:9 PRODUCT DEMO VIDEO SECTION ════════════════════ */}
+        <section id="Demo" className="w-full py-20 sm:py-24 px-4 sm:px-6 lg:px-8 bg-white scroll-mt-20">
+          <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+            {/* Left/Main: Responsive 16:9 aspect-video player */}
+            <div className="lg:col-span-7">
+              <div className="rounded-[20px] bg-[#F3F8FF] border border-[#D1DEF2] p-3 sm:p-4 shadow-xl shadow-[#00031F]/5">
+                <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-[#00031D]">
+                  {!videoError ? (
+                    <>
+                      <video
+                        ref={videoRef}
+                        className="w-full h-full object-contain"
+                        controls
+                        playsInline
+                        preload="metadata"
+                        poster="/demo-poster.svg"
+                        aria-label="Ataraxia Product Demo Video"
+                        onPlay={handleVideoPlay}
+                        onPause={() => setIsVideoPlaying(false)}
+                        onEnded={() => setIsVideoPlaying(false)}
+                        onError={() => {
+                          setIsVideoPlaying(false);
+                          setVideoError(true);
+                        }}
                       >
-                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                      </svg>
+                        <source src="/ataraxia-demo.mp4" type="video/mp4" />
+                        Your browser does not support embedded video playback.{" "}
+                        <a href="/ataraxia-demo.mp4" className="underline text-blue-300">
+                          Open the Ataraxia demo video directly
+                        </a>
+                        .
+                      </video>
+
+                      {!isVideoPlaying && (
+                        <button
+                          type="button"
+                          onClick={handleOverlayPlay}
+                          aria-label="Watch 25-sec walkthrough"
+                          className="group absolute inset-0 z-10 w-full h-full flex items-center justify-center bg-slate-950/35 backdrop-blur-[2px] transition-opacity duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5CFF] focus-visible:ring-inset cursor-pointer"
+                        >
+                          <span className="inline-flex items-center gap-3.5 px-6 py-3.5 rounded-full bg-white text-[#00031F] shadow-2xl shadow-[#00031F]/40 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:scale-[1.03]">
+                            <span className="w-10 h-10 rounded-full bg-[#0B5CFF] flex items-center justify-center shrink-0">
+                              <Play
+                                className="w-4 h-4 text-white fill-white ml-0.5"
+                                aria-hidden="true"
+                              />
+                            </span>
+                            <span className="text-base font-semibold tracking-tight whitespace-nowrap">
+                              Watch 25-sec walkthrough
+                            </span>
+                          </span>
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <div
+                      className="w-full h-full flex flex-col items-center justify-center text-center p-6 gap-4 bg-[#00031D]"
+                      role="alert"
+                    >
+                      <p className="text-base sm:text-lg font-semibold text-white">
+                        Unable to load the embedded demo video on this network.
+                      </p>
+                      <p className="text-sm sm:text-base text-slate-300 max-w-md">
+                        You can open the video file directly or retry playback below.
+                      </p>
+                      <div className="flex flex-wrap items-center justify-center gap-3">
+                        <a
+                          href="/ataraxia-demo.mp4"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-[#0B5CFF] hover:bg-[#094CD6] text-white text-sm font-semibold transition-colors"
+                        >
+                          Open Demo Video
+                          <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={handleRetryVideo}
+                          className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-sm font-semibold transition-colors"
+                        >
+                          <RefreshCw className="w-4 h-4" aria-hidden="true" />
+                          Retry
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Right: 3 Concise Feature Takeaways */}
+            <div className="lg:col-span-5 flex flex-col gap-5">
+              <span className="text-xs font-bold tracking-[0.08em] uppercase text-[#0B5CFF]">
+                PRODUCT DEMO
+              </span>
+              <h2
+                className="text-3xl sm:text-4xl font-medium leading-[1.16] tracking-[-0.01em] text-[#00031F]"
+                style={{ fontFamily: "'Newsreader', Georgia, serif" }}
+              >
+                One shift briefing replaces hours of chat guesswork
+              </h2>
+              <p className="text-base sm:text-[17px] leading-relaxed text-slate-700">
+                See how Ataraxia turns scattered shift notes into structured buyer intelligence for every chatter on your team.
+              </p>
+
+              <div className="space-y-4 pt-1">
+                {DEMO_TAKEAWAYS.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <div key={item.title} className="flex items-start gap-3.5">
+                      <div className="w-8 h-8 rounded-lg bg-[#F3F8FF] border border-[#D1DEF2] flex items-center justify-center shrink-0 mt-0.5">
+                        <Icon className="w-4 h-4 text-[#0B5CFF]" aria-hidden="true" />
+                      </div>
+                      <div className="space-y-0.5">
+                        <h3 className="text-base font-bold text-[#00031F]">{item.title}</h3>
+                        <p className="text-base text-slate-700 leading-relaxed">
+                          {item.description}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="pt-2 flex flex-wrap items-center gap-3">
+                <Link
+                  href="/login"
+                  prefetch
+                  onClick={() => trackCtaClick("Demo Get Vault Access", "/login")}
+                  className="inline-flex items-center gap-2 min-h-[46px] px-6 rounded-xl bg-[#0B5CFF] hover:bg-[#094CD6] active:scale-[0.98] text-white text-base font-semibold transition-all"
+                >
+                  Get Vault Access
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/sop"
+                  prefetch
+                  onClick={() => trackCtaClick("Demo See Handoff SOP", "/sop")}
+                  className="inline-flex items-center gap-2 min-h-[46px] px-5 rounded-xl bg-[#F3F8FF] border border-[#D1DEF2] hover:bg-blue-50 active:scale-[0.98] text-[#00053D] text-base font-semibold transition-all"
+                >
+                  See Handoff SOP
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ════════════════════ #HowItWorks: 3-CARD TRUST & WORKFLOW STRIP ════════════════════ */}
+        <section
+          id="HowItWorks"
+          className="w-full py-20 sm:py-24 px-4 sm:px-6 lg:px-8 bg-[#F8FAFC] border-y border-[#D1DEF2] scroll-mt-20"
+        >
+          <div className="max-w-7xl mx-auto space-y-12">
+            <div className="text-center max-w-2xl mx-auto space-y-3">
+              <span className="text-xs font-bold tracking-[0.08em] uppercase text-[#0B5CFF]">
+                HOW IT WORKS
+              </span>
+              <h2
+                className="text-3xl sm:text-[42px] font-medium leading-[1.15] tracking-[-0.01em] text-[#00031F]"
+                style={{ fontFamily: "'Newsreader', Georgia, serif" }}
+              >
+                Three-step continuity across every chatter shift
+              </h2>
+              <p className="text-base sm:text-lg text-slate-700 leading-relaxed">
+                Built for creator agencies that refuse to lose VIP momentum when shifts hand off.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {/* Trust Card 1: 94% Memory Retention (Graphic card, 0 photos) */}
+              <div className="flex flex-col gap-4">
+                <div
+                  className="h-[310px] rounded-2xl p-7 flex flex-col justify-between text-white"
+                  style={{ background: "linear-gradient(160deg, #0B5CFF 0%, #00053D 100%)" }}
+                >
+                  <div className="flex items-center gap-2 text-blue-200">
+                    <ShieldCheck className="w-5 h-5" aria-hidden="true" />
+                    <span className="text-xs font-bold tracking-wider uppercase">
+                      MEMORY RETENTION
+                    </span>
+                  </div>
+                  <div className="space-y-2">
+                    <p
+                      className="text-5xl font-medium"
+                      style={{ fontFamily: "'Newsreader', Georgia, serif" }}
+                    >
+                      94%
+                    </p>
+                    <p className="text-lg font-semibold leading-snug">
+                      Buyer context preserved automatically between shifts
+                    </p>
+                    <p className="text-base text-slate-200 leading-relaxed">
+                      Spend history, custom requests, and tone cues follow every VIP thread.
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href="#MemoryVault"
+                  className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-xl bg-[#0B5CFF] hover:bg-[#094CD6] text-white text-sm font-semibold transition-colors w-fit"
+                >
+                  Explore Memory Vault
+                </a>
+              </div>
+
+              {/* Trust Card 2: 12-Second Shift Handoffs (Photo 3 of 5) */}
+              <div className="flex flex-col gap-4">
+                <div className="relative h-[310px] rounded-2xl overflow-hidden bg-[#00031D]">
+                  <img
+                    src="https://images.unsplash.com/photo-1612831455359-970e23a1e4e9?ixid=M3wxMTM3NDg1fDB8MXxzZWFyY2h8M3x8dGVhbSUyMG1lZXRpbmclMjB2aWRlbyUyMGNhbGx8ZW58MXwwfHx8MTc5NjI4NjcxNnww&ixlib=rb-4.1.0&w=1600&q=80&auto=format&fit=crop&purist=HJgaV1qjHS0"
+                    alt="Agency operator syncing chatter shift handoff"
+                    loading="lazy"
+                    className="w-full h-full object-cover object-top"
+                  />
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background:
+                        "linear-gradient(180deg, rgba(0,3,31,0.1) 25%, rgba(0,3,31,0.9) 100%)",
+                    }}
+                  />
+                  <div className="absolute bottom-6 left-6 right-6 space-y-1.5">
+                    <span className="text-[11px] font-bold tracking-wider uppercase text-blue-300">
+                      12-SECOND HANDOFFS
+                    </span>
+                    <p className="text-lg font-semibold text-white leading-snug">
+                      Every incoming chatter opens one clear brief — zero cold starts
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href="#Demo"
+                  className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-xl bg-[#0B5CFF] hover:bg-[#094CD6] text-white text-sm font-semibold transition-colors w-fit"
+                >
+                  Watch Demo
+                </a>
+              </div>
+
+              {/* Trust Card 3: Whale Segmentation Data Card (0 photos) */}
+              <div className="flex flex-col gap-4">
+                <div className="h-[310px] rounded-2xl p-6 bg-white border border-[#D1DEF2] flex flex-col justify-between">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold tracking-wider text-[#0B5CFF] uppercase">
+                      WHALE SEGMENTATION
+                    </span>
+                    <span className="text-xs font-semibold text-slate-600">214 Active Fans</span>
+                  </div>
+                  <div className="space-y-3">
+                    {[
+                      { label: "Top Whales", meta: "26 · 12%", width: "24%", bar: "bg-[#0B5CFF]", text: "text-[#0B5CFF]" },
+                      { label: "Repeat Regulars", meta: "96 · 45%", width: "62%", bar: "bg-blue-400", text: "text-slate-700" },
+                      { label: "Cooling Alert (48h+)", meta: "39 · 18%", width: "32%", bar: "bg-[#00053D]", text: "text-[#00053D]" },
+                    ].map((row) => (
+                      <div key={row.label} className="space-y-1.5">
+                        <div className="flex justify-between text-sm">
+                          <span className="font-semibold text-[#00031F]">{row.label}</span>
+                          <span className={`font-bold ${row.text}`}>{row.meta}</span>
+                        </div>
+                        <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                          <div className={`h-full rounded-full ${row.bar}`} style={{ width: row.width }} />
+                        </div>
+                      </div>
                     ))}
                   </div>
-                  <blockquote className="text-sm sm:text-base leading-relaxed text-slate-700 mb-6">
-                    &ldquo;{t.quote}&rdquo;
-                  </blockquote>
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">
-                      {t.name}
-                    </p>
-                    <p className="text-xs text-slate-400 mt-0.5">{t.role}</p>
+                  <p className="text-base text-slate-700 leading-snug">
+                    Protect +$12K/mo by catching quiet VIPs before they churn.
+                  </p>
+                </div>
+                <Link
+                  href="/sop"
+                  prefetch
+                  onClick={() => trackCtaClick("Workflow Chatter SOP", "/sop")}
+                  className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-xl bg-[#0B5CFF] hover:bg-[#094CD6] active:scale-[0.98] text-white text-sm font-semibold transition-all w-fit"
+                >
+                  Chatter Shift Handoff SOP
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ════════════════════ #MemoryVault: PRODUCT DEEP-DIVE + 2 OPERATOR STORIES ════════════════════ */}
+        <section id="MemoryVault" className="w-full py-20 sm:py-24 px-4 sm:px-6 lg:px-8 bg-white scroll-mt-20">
+          <div className="max-w-7xl mx-auto space-y-16">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+              {/* UI Window Preview (0 photos) */}
+              <div className="lg:col-span-6">
+                <div className="rounded-[20px] bg-white border border-[#D1DEF2] shadow-xl shadow-[#00031F]/5 overflow-hidden">
+                  <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#D1DEF2] bg-[#F8FAFC]">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full bg-red-400" />
+                      <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+                    </div>
+                    <span className="text-xs text-slate-600 font-mono">
+                      ataraxia.app / memory-vault
+                    </span>
+                    <span className="text-xs font-semibold text-[#0B5CFF]">SYNCED</span>
+                  </div>
+
+                  <div className="p-6 bg-[#00053D] space-y-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-[#0B5CFF] text-white font-bold text-sm flex items-center justify-center shrink-0">
+                          JK
+                        </div>
+                        <div>
+                          <p className="text-base font-bold text-white leading-tight">Jake K.</p>
+                          <p className="text-xs text-slate-400">VIP Tier · Last active 2h ago</p>
+                        </div>
+                      </div>
+                      <span className="px-3 py-1 rounded-full bg-[#0B5CFF]/25 border border-blue-300/40 text-[11px] font-bold tracking-wider text-blue-200">
+                        TOP WHALE
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <div className="rounded-xl bg-white/5 border border-white/10 p-3">
+                        <p className="text-lg font-bold text-white">$2,847</p>
+                        <p className="text-xs text-slate-400">Lifetime Spend</p>
+                      </div>
+                      <div className="rounded-xl bg-white/5 border border-white/10 p-3">
+                        <p className="text-lg font-bold text-white">94%</p>
+                        <p className="text-xs text-slate-400">PPV Open Rate</p>
+                      </div>
+                      <div className="rounded-xl bg-white/5 border border-white/10 p-3">
+                        <p className="text-lg font-bold text-blue-300">Low Risk</p>
+                        <p className="text-xs text-slate-400">Retention</p>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl bg-white/5 border border-white/10 p-4 space-y-1.5">
+                      <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                        PREVIOUS SHIFT HANDOFF NOTES
+                      </p>
+                      <p className="text-sm text-slate-200 leading-relaxed">
+                        • Interested in custom workout video bundle ($180 quote sent)
+                      </p>
+                      <p className="text-sm text-slate-200 leading-relaxed">
+                        • Prefers casual morning check-ins; avoid generic mass PPV copy
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl bg-[#0B5CFF]/20 border border-[#0B5CFF]/50 p-4 space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-blue-300">
+                        <Zap className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span className="text-[11px] font-bold tracking-wider uppercase">
+                          SUGGESTED SHIFT OPENER
+                        </span>
+                      </div>
+                      <p className="text-sm text-white leading-relaxed">
+                        &ldquo;Hey Jake — wrapped filming that gym set you asked about yesterday. Want first look before I post?&rdquo;
+                      </p>
+                    </div>
                   </div>
                 </div>
-              ))}
+              </div>
+
+              {/* Benefit copy */}
+              <div className="lg:col-span-6 flex flex-col gap-5">
+                <span className="text-xs font-bold tracking-[0.08em] uppercase text-[#0B5CFF]">
+                  MEMORY VAULT + WHALE SIGNALS
+                </span>
+                <h2
+                  className="text-3xl sm:text-[42px] font-medium leading-[1.15] tracking-[-0.01em] text-[#00031F]"
+                  style={{ fontFamily: "'Newsreader', Georgia, serif" }}
+                >
+                  Give every chatter the memory of your best closer
+                </h2>
+                <p className="text-base sm:text-[17px] leading-relaxed text-slate-700">
+                  Instead of relying on messy spreadsheets or shift messages, Memory Vault gives every operator instant visibility into who the fan is, what they buy, and how to reply next.
+                </p>
+                <ul className="space-y-3">
+                  {[
+                    "Live buyer profile card inside your chatter workflow",
+                    "Automatic whale segmentation and churn-risk alerts",
+                    "On-brand DM openers tailored to each creator voice",
+                    "Full shift accountability across every creator account",
+                  ].map((item) => (
+                    <li key={item} className="flex items-center gap-3 text-base text-[#00031F]">
+                      <Check className="w-5 h-5 text-[#0B5CFF] shrink-0" aria-hidden="true" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="pt-2">
+                  <Link
+                    href="/login"
+                    prefetch
+                    onClick={() => trackCtaClick("MemoryVault Get Vault Access", "/login")}
+                    className="inline-flex items-center gap-2 min-h-[46px] px-6 rounded-xl bg-[#0B5CFF] hover:bg-[#094CD6] active:scale-[0.98] text-white text-base font-semibold transition-all"
+                  >
+                    Get Vault Access
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </Link>
+                </div>
+              </div>
+            </div>
+
+            {/* 2 Verified Operator Outcome Cards (Photos 4 & 5 of 5 total) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="rounded-2xl bg-[#F3F8FF] border border-[#D1DEF2] p-6 flex flex-col sm:flex-row items-start sm:items-center gap-5">
+                <img
+                  src="https://images.unsplash.com/photo-1701704448270-5ee484db6af4?ixid=M3wxMTM3NDg1fDB8MXxzZWFyY2h8Mnx8b2ZmaWNlJTIwd29ya2VyJTIwaGVhZHNldCUyMGxhcHRvcHxlbnwxfDJ8fHwxNzk2Mjg2NzEyfDA&ixlib=rb-4.1.0&w=1600&q=80&auto=format&fit=crop&purist=FZHD4Ia9yCw"
+                  alt="Marcus T. Managing Partner"
+                  loading="lazy"
+                  className="w-20 h-20 rounded-xl object-cover object-top shrink-0"
+                />
+                <div className="space-y-1.5">
+                  <p className="text-base text-[#00031F] leading-relaxed">
+                    &ldquo;We stopped losing $12K a month to botched shift handoffs. Every chatter picks up warm.&rdquo;
+                  </p>
+                  <p className="text-sm font-semibold text-slate-600">
+                    Marcus T. · Managing Partner, 14 Chatters
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-[#F3F8FF] border border-[#D1DEF2] p-6 flex flex-col sm:flex-row items-start sm:items-center gap-5">
+                <img
+                  src="https://images.unsplash.com/photo-1604933762021-54a5858c9832?ixid=M3wxMTM3NDg1fDB8MXxzZWFyY2h8M3x8d29tYW4lMjB3b3JraW5nJTIwbGFwdG9wJTIwc21pbGluZ3xlbnwxfDB8fHwxNzk2Mjg4MjkxfDA&ixlib=rb-4.1.0&w=1600&q=80&auto=format&fit=crop&purist=HA-0i0E7sq4"
+                  alt="Chloe K. Operations Lead"
+                  loading="lazy"
+                  className="w-20 h-20 rounded-xl object-cover object-top shrink-0"
+                />
+                <div className="space-y-1.5">
+                  <p className="text-base text-[#00031F] leading-relaxed">
+                    &ldquo;Our VIP renewal rate jumped 23% in 60 days once Memory Vault standardized every shift.&rdquo;
+                  </p>
+                  <p className="text-sm font-semibold text-slate-600">
+                    Chloe K. · Operations Lead, 8 Creators
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* ════════════════════ LEAD MAGNET / SIGNUP SECTION ════════════════════ */}
-        <section className="w-full py-20 sm:py-28 bg-white">
-          <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-50 border border-blue-100 mb-6">
-              <FileText className="w-3.5 h-3.5 text-blue-600" />
-              <span className="text-xs font-semibold text-blue-700">
-                Free Resource
+        {/* ════════════════════ #faq: INTERACTIVE ACCORDION ════════════════════ */}
+        <section id="faq" className="w-full py-20 px-4 sm:px-6 lg:px-8 bg-white border-t border-[#D1DEF2] scroll-mt-20">
+          <div className="max-w-3xl mx-auto space-y-10">
+            <div className="text-center space-y-3">
+              <span className="text-xs font-bold tracking-[0.08em] uppercase text-[#0B5CFF]">
+                FAQ
               </span>
-            </div>
-
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 mb-4">
-              Get the Chatter Shift Handoff SOP
-            </h2>
-            <p className="text-base sm:text-lg text-slate-500 leading-relaxed mb-10 max-w-xl mx-auto">
-              The exact handoff protocol used by top agencies to eliminate context loss between shifts — plus free Memory Vault access.
-            </p>
-
-            <form
-              onSubmit={handleLeadSubmit}
-              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 max-w-lg mx-auto"
-            >
-              <label htmlFor="lead-email" className="sr-only">
-                Your work email
-              </label>
-              <input
-                ref={leadInputRef}
-                id="lead-email"
-                type="email"
-                required
-                value={leadEmail}
-                onChange={(e) => {
-                  setLeadEmail(e.target.value);
-                  if (leadStatus === "error") setLeadStatus("idle");
-                }}
-                placeholder="Your work email"
-                className="flex-1 bg-white border border-slate-300 rounded-lg px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 outline-none transition-colors min-h-[48px]"
-                aria-describedby="lead-status"
-              />
-              <button
-                type="submit"
-                disabled={leadStatus === "loading"}
-                className="bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-semibold px-6 py-3 rounded-lg transition-colors shadow-sm shadow-blue-600/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 min-h-[48px] min-w-[160px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+              <h2
+                className="text-3xl sm:text-4xl font-medium text-[#00031F]"
+                style={{ fontFamily: "'Newsreader', Georgia, serif" }}
               >
-                {leadStatus === "loading" ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Sending...
-                  </>
-                ) : (
-                  <>
-                    Get Free Access
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
-            </form>
-
-            {/* Status messages */}
-            <div id="lead-status" className="mt-4 min-h-[24px]" aria-live="polite">
-              {leadStatus === "success" && (
-                <p className="text-sm font-medium text-blue-600">
-                  Check your inbox — your SOP and Vault access are on the way.
-                </p>
-              )}
-              {leadStatus === "error" && (
-                <p className="text-sm font-medium text-red-600">
-                  Something went wrong. Please try again.
-                </p>
-              )}
+                Frequently asked questions
+              </h2>
+              <p className="text-base text-slate-700">
+                Everything agency leads ask before rolling out Memory Vault across chatter shifts.
+              </p>
             </div>
 
-            <p className="text-xs text-slate-400 mt-6">
-              No credit card required · Instant access · Unsubscribe anytime
-            </p>
+            <div className="divide-y divide-[#D1DEF2] border-y border-[#D1DEF2]">
+              {FAQ_ITEMS.map((item, idx) => {
+                const isOpen = openFaq === idx;
+                return (
+                  <div key={item.question}>
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaq(isOpen ? null : idx)}
+                      aria-expanded={isOpen}
+                      className="w-full py-5 flex items-center justify-between gap-4 text-left min-h-[52px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5CFF] rounded"
+                    >
+                      <span className="text-[17px] font-semibold text-[#00031F]">
+                        {item.question}
+                      </span>
+                      <ChevronDown
+                        className={`w-5 h-5 text-slate-600 shrink-0 transition-transform duration-200 ${
+                          isOpen ? "rotate-180" : ""
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    {isOpen && (
+                      <p className="pb-5 text-base text-slate-700 leading-relaxed">
+                        {item.answer}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </section>
 
-        {/* ════════════════════ FINAL CTA ════════════════════ */}
-        <section className="w-full py-20 sm:py-24 bg-slate-900">
-          <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white mb-4">
-              Ready to stop losing revenue to memory gaps?
+        {/* ════════════════════ BOTTOM CONVERSION CTA ════════════════════ */}
+        <section className="w-full py-16 sm:py-24 px-4 sm:px-6 lg:px-8 bg-white">
+          <div className="max-w-4xl mx-auto text-center space-y-6">
+            <h2
+              className="text-3xl sm:text-5xl font-medium leading-[1.12] tracking-[-0.01em] text-[#00031F]"
+              style={{ fontFamily: "'Newsreader', Georgia, serif" }}
+            >
+              See what Ataraxia can protect on your next chatter shift
             </h2>
-            <p className="text-base sm:text-lg text-slate-400 leading-relaxed mb-8 max-w-xl mx-auto">
-              Join the agencies that replaced guesswork with structured fan intelligence. Start free — no credit card, no commitment.
+            <p className="text-base sm:text-lg text-slate-700 max-w-2xl mx-auto leading-relaxed">
+              Start free with shared Memory Vault access or grab the Chatter Shift Handoff SOP used by multi-creator agencies.
             </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+            <div className="flex flex-wrap items-center justify-center gap-3.5 pt-2">
               <Link
                 href="/login"
-                className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-semibold px-8 py-3.5 rounded-lg text-base transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
+                prefetch
+                onClick={() => trackCtaClick("Bottom Get Vault Access", "/login")}
+                className="inline-flex items-center justify-center gap-2 min-h-[48px] px-7 rounded-xl bg-[#0B5CFF] hover:bg-[#094CD6] active:scale-[0.98] text-white text-base font-semibold transition-all whitespace-nowrap"
               >
-                Start Free
-                <ArrowRight className="w-4 h-4" />
+                Get Vault Access
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
-              <a
-                href="#vault"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-400 hover:text-white transition-colors rounded px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
+              <Link
+                href="/sop"
+                prefetch
+                onClick={() => trackCtaClick("Bottom Chatter Shift Handoff SOP", "/sop")}
+                className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-xl bg-[#F3F8FF] border border-[#D1DEF2] hover:bg-blue-50 active:scale-[0.98] text-[#00053D] text-base font-semibold transition-all whitespace-nowrap"
               >
-                Explore Memory Vault
-                <ArrowUpRight className="w-4 h-4" />
-              </a>
+                <FileText className="w-4 h-4 text-[#0B5CFF]" aria-hidden="true" />
+                Chatter Shift Handoff SOP
+              </Link>
             </div>
           </div>
         </section>
       </main>
 
-      {/* ════════════════════ FOOTER ════════════════════ */}
       <Footer />
     </div>
   );

@@ -4,7 +4,7 @@ import { aiRateLimiter, publicRateLimiter, authRateLimiter, getRequestIdentifier
 
 // Routes that pass through immediately with ZERO auth checks.
 const PUBLIC_ROUTES = [
-  '/', '/pricing', '/auth/callback', '/welcome', '/paywall', '/verified',
+  '/', '/pricing', '/sop', '/auth/callback', '/welcome', '/paywall', '/verified',
 ];
 
 // Routes where we check auth to redirect logged-in users away,
@@ -55,9 +55,22 @@ export async function middleware(request: NextRequest) {
   }
 
   const isServerAction = request.headers.has("Next-Action") || request.headers.has("next-action");
+  const isPrefetch =
+    request.headers.get("next-router-prefetch") === "1" ||
+    request.headers.get("purpose") === "prefetch";
 
   // Pure public UI routes skip everything, UNLESS they are Server Actions.
   if (PUBLIC_ROUTES.includes(pathname) && !isServerAction) {
+    return NextResponse.next({ request });
+  }
+
+  // Fast path for unauthenticated GET / prefetch requests on auth pages (/login, /signup, /forgot-password):
+  // Avoid external Upstash Redis & Supabase Auth round-trips when no Supabase session cookie is present.
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.startsWith("sb-") && cookie.name.includes("auth-token"));
+
+  if (AUTH_ROUTES.includes(pathname) && request.method === "GET" && !isServerAction && (!hasAuthCookie || isPrefetch)) {
     return NextResponse.next({ request });
   }
 
@@ -139,10 +152,11 @@ export async function middleware(request: NextRequest) {
     }
   }
   
-  // Rate Limit: Next.js Server Actions (Next-Action header) & standard Auth routes
-  if (isServerAction || AUTH_ROUTES.includes(pathname)) {
+  // Rate Limit: Next.js Server Actions (Next-Action header) & mutating requests on Auth routes
+  // (GET /login page loads and Next.js RSC prefetches bypass rate-limiting for instant transitions)
+  if (isServerAction || (AUTH_ROUTES.includes(pathname) && request.method !== "GET")) {
     const identifier = getRequestIdentifier(request);
-    // Apply stricter auth rate limit (3 req/15min) if it's an auth route, otherwise standard
+    // Apply stricter auth rate limit (3 req/15min) if it's an auth mutation, otherwise standard
     const limiter = AUTH_ROUTES.includes(pathname) ? authRateLimiter : publicRateLimiter;
     const { success } = await limiter.limit(identifier);
     if (!success) {

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1280" y2="720" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00031D"/>
+      <stop offset="55%" stop-color="#0A2472"/>
+      <stop offset="100%" stop-color="#0B5CFF"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#0B5CFF" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#0B5CFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#bg)"/>
+  <circle cx="640" cy="360" r="340" fill="url(#glow)"/>
+  <!-- Subtle workspace window silhouette behind centered play overlay -->
+  <rect x="110" y="104" width="1060" height="516" rx="20" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.14)"/>
+  <rect x="142" y="138" width="290" height="448" rx="14" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.1)"/>
+  <rect x="456" y="138" width="682" height="212" rx="14" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.1)"/>
+  <rect x="456" y="374" width="682" height="212" rx="14" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.1)"/>
+  <!-- Top corner labels -->
+  <rect x="36" y="32" width="220" height="36" rx="18" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.2)"/>
+  <text x="146" y="55" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="600" letter-spacing="1" fill="#FFFFFF">PRODUCT WALKTHROUGH</text>
+  <rect x="1142" y="32" width="102" height="36" rx="18" fill="rgba(0,3,29,0.68)" stroke="rgba(255,255,255,0.2)"/>
+  <text x="1193" y="55" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="600" fill="#FFFFFF">00:25</text>
+  <!-- Bottom scrub track cue -->
+  <rect x="44" y="662" width="1192" height="5" rx="2.5" fill="rgba(255,255,255,0.18)"/>
+</svg>
